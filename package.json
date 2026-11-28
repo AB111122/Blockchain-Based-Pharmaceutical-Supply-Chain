@@ -1,0 +1,48 @@
+{
+  "name": "pharmachain",
+  "version": "1.0.0",
+  "description": "PharmaChain - Blockchain-Based Pharmaceutical Supply Chain",
+  "private": true,
+  "scripts": {
+    "compile": "hardhat compile && npm run sync:artifacts",
+    "test": "hardhat test",
+    "coverage": "hardhat coverage",
+    "node": "hardhat node",
+    "deploy:local": "hardhat run scripts/deploy-and-seed.ts --network localhost",
+    "deploy:sepolia": "hardhat run scripts/deploy-and-seed.ts --network sepolia",
+    "demo:cli": "hardhat run scripts/demo-cli.ts --network localhost",
+    "sensor:sim": "hardhat run scripts/iot-sensor.ts --network localhost",
+    "sync:artifacts": "ts-node scripts/sync-artifacts.ts",
+    "dev:all": "ts-node scripts/dev-all.ts",
+    "dev:backend": "npm --prefix backend run dev",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "build:backend": "npm --prefix backend run build",
+    "build:frontend": "npm --prefix frontend run build",
+    "build:all": "npm run compile && npm run build:backend && npm run build:frontend",
+    "lint": "eslint scripts test && npm --prefix backend run lint && npm --prefix frontend run lint",
+    "format": "prettier --write \"**/*.{ts,tsx,sol,json,md}\" --ignore-path .gitignore"
+  },
+  "devDependencies": {
+    "@nomicfoundation/hardhat-toolbox": "^5.0.0",
+    "@types/chai": "^4.3.16",
+    "@types/mocha": "^10.0.7",
+    "@types/node": "^22.5.0",
+    "@typescript-eslint/eslint-plugin": "^8.15.0",
+    "@typescript-eslint/parser": "^8.15.0",
+    "chai": "^4.4.1",
+    "dotenv": "^16.4.5",
+    "eslint": "^9.15.0",
+    "hardhat": "^2.22.15",
+    "hardhat-contract-sizer": "^2.10.0",
+    "hardhat-gas-reporter": "^1.0.10",
+    "prettier": "^3.3.3",
+    "prettier-plugin-solidity": "^1.4.1",
+    "solidity-coverage": "^0.8.13",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.6.3"
+  },
+  "dependencies": {
+    "@openzeppelin/contracts": "^5.1.0",
+    "ethers": "^6.13.4"
+  }
+}

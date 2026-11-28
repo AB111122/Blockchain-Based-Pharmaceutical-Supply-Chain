@@ -1,0 +1,177 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model IndexerState {
+  id                 String   @id @default("main")
+  chainId            Int
+  lastProcessedBlock Int      @default(0)
+  lastBlockHash      String?
+  deploymentAddress  String?
+  updatedAt          DateTime @updatedAt
+}
+
+model Participant {
+  wallet       String   @id
+  name         String
+  licenseNo    String
+  role         String   // Admin, Manufacturer, Distributor, Wholesaler, Pharmacy, None
+  location     String
+  status       String   // Pending, Approved, Rejected, Revoked
+  reason       String?
+  registeredAt DateTime
+  updatedAt    DateTime
+  txHash       String?
+}
+
+model Drug {
+  drugId            Int      @id
+  manufacturer      String
+  name              String
+  genericName       String
+  dosageForm        String
+  strength          String
+  storageConditions String
+  approvalNo        String   @unique
+  atcCode           String
+  active            Boolean  @default(true)
+  registeredAt      DateTime
+  txHash            String?
+  batches           Batch[]
+}
+
+model Batch {
+  batchId            Int           @id
+  drugId             Int
+  drug               Drug          @relation(fields: [drugId], references: [drugId])
+  manufacturer       String
+  currentOwner       String
+  pendingTo          String?
+  pendingFrom        String?
+  mfgDate            DateTime
+  expiryDate         DateTime
+  quantity           Int
+  remainingQuantity  Int
+  minTemp            Int           // scaled x10
+  maxTemp            Int           // scaled x10
+  status             String
+  certificateCID     String
+  unitsMerkleRoot    String
+  recallReason       String?
+  flagReason         String?
+  createdAt          DateTime
+  updatedAt          DateTime      @updatedAt
+  txHash             String?
+  events             BatchEvent[]
+  tempLogs           TempLog[]
+  recallAcks         RecallAck[]
+  scans              ScanEvent[]
+  unitSerialsJson    String?       // Off-chain convenience index of generated serials (chain Merkle root is source of truth)
+}
+
+model BatchEvent {
+  id          Int      @id @default(autoincrement())
+  batchId     Int
+  batch       Batch    @relation(fields: [batchId], references: [batchId], onDelete: Cascade)
+  eventName   String
+  actor       String
+  fromAddress String?
+  toAddress   String?
+  status      String?
+  details     String?
+  txHash      String
+  blockNumber Int
+  logIndex    Int
+  timestamp   DateTime
+
+  @@unique([txHash, logIndex])
+  @@index([batchId])
+  @@index([blockNumber])
+}
+
+model TempLog {
+  id            Int      @id @default(autoincrement())
+  batchId       Int
+  batch         Batch    @relation(fields: [batchId], references: [batchId], onDelete: Cascade)
+  recorder      String
+  tempScaled    Int
+  latScaled     Int
+  lngScaled     Int
+  locationLabel String
+  breach        Boolean
+  timestamp     DateTime
+  txHash        String
+  blockNumber   Int
+  logIndex      Int
+
+  @@unique([txHash, logIndex])
+  @@index([batchId])
+}
+
+model RecallAck {
+  id          Int      @id @default(autoincrement())
+  batchId     Int
+  batch       Batch    @relation(fields: [batchId], references: [batchId], onDelete: Cascade)
+  holder      String
+  timestamp   DateTime
+  txHash      String
+  blockNumber Int
+
+  @@unique([batchId, holder])
+}
+
+model ScanEvent {
+  id            Int      @id @default(autoincrement())
+  batchIdInput  String
+  batchId       Int?
+  batch         Batch?   @relation(fields: [batchId], references: [batchId], onDelete: SetNull)
+  unitSerial    String?
+  verdict       String   // AUTHENTIC, SUSPICIOUS, RECALLED, EXPIRED, FLAGGED
+  suspicious    Boolean  @default(false)
+  reason        String?
+  locationHint  String?
+  userAgent     String?
+  scannedAt     DateTime @default(now())
+
+  @@index([suspicious])
+  @@index([scannedAt])
+}
+
+model AuditLog {
+  id           Int      @id @default(autoincrement())
+  contractName String
+  eventName    String
+  actor        String?
+  entityId     String?
+  summary      String
+  payloadJson  String
+  txHash       String
+  blockNumber  Int
+  logIndex     Int
+  timestamp    DateTime
+
+  @@unique([txHash, logIndex])
+  @@index([contractName])
+  @@index([eventName])
+  @@index([blockNumber])
+}
+
+model Notification {
+  id          Int      @id @default(autoincrement())
+  targetRole  String?  // null means broadcast to all
+  targetWallet String?
+  severity    String   // info, success, warning, danger
+  title       String
+  message     String
+  batchId     Int?
+  txHash      String?
+  read        Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  @@index([createdAt])
+}

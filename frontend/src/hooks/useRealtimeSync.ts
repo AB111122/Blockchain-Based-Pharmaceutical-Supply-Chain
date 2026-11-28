@@ -1,0 +1,124 @@
+import { useEffect } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useRealtimeStore } from "@/store/useRealtimeStore";
+import { useWalletStore } from "@/store/useWalletStore";
+import { getReadProvider } from "@/lib/blockchain";
+import { api } from "@/lib/api";
+
+function resolveWsUrl(): string {
+  const configured = (import.meta.env.VITE_WS_URL || "").trim();
+  if (configured) return configured;
+  const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
+  return `${proto}//${window.location.host}/ws`;
+}
+
+export function useRealtimeSync() {
+  const queryClient = useQueryClient();
+  const { setWsConnected, pushLiveEvent, pushDemoProgress, incrementUnread, setUnreadCount, loadIpfsStatus } =
+    useRealtimeStore();
+  const { address, profile } = useWalletStore();
+
+  useEffect(() => {
+    void loadIpfsStatus();
+  }, [loadIpfsStatus]);
+
+  useEffect(() => {
+    api
+      .getNotifications({ role: profile?.role, wallet: address || undefined })
+      .then((res) => {
+        setUnreadCount(res.notifications.filter((n: any) => !n.read).length);
+      })
+      .catch(() => {});
+  }, [address, profile?.role, setUnreadCount]);
+
+  useEffect(() => {
+    let ws: WebSocket | null = null;
+    let reconnectTimer: number | null = null;
+    let disposed = false;
+
+    const connect = () => {
+      if (disposed) return;
+      try {
+        ws = new WebSocket(resolveWsUrl());
+        ws.onopen = () => setWsConnected(true);
+        ws.onclose = () => {
+          setWsConnected(false);
+          if (!disposed) {
+            reconnectTimer = window.setTimeout(connect, 3000);
+          }
+        };
+        ws.onerror = () => {
+          ws?.close();
+        };
+        ws.onmessage = (event) => {
+          try {
+            const payload = JSON.parse(event.data);
+            if (payload.type === "CHAIN_EVENT") {
+              pushLiveEvent(payload.data);
+              void queryClient.invalidateQueries();
+            } else if (payload.type === "NOTIFICATION") {
+              incrementUnread();
+              void queryClient.invalidateQueries({ queryKey: ["notifications"] });
+              void queryClient.invalidateQueries({ queryKey: ["alerts"] });
+            } else if (payload.type === "ALERT") {
+              void queryClient.invalidateQueries({ queryKey: ["alerts"] });
+              void queryClient.invalidateQueries({ queryKey: ["overview"] });
+            } else if (payload.type === "DEMO_PROGRESS") {
+              pushDemoProgress(payload.data);
+              void queryClient.invalidateQueries();
+            }
+          } catch {
+            // ignore malformed ws frame
+          }
+        };
+      } catch {
+        setWsConnected(false);
+      }
+    };
+
+    connect();
+
+    // Direct ethers v6 provider.on("block") listener + polling fallback
+    let pollInterval: number | null = null;
+    let lastSeenBlock = 0;
+    const provider = getReadProvider();
+
+    const onBlock = (blockNumber: number) => {
+      if (blockNumber > lastSeenBlock) {
+        lastSeenBlock = blockNumber;
+        void queryClient.invalidateQueries({ queryKey: ["overview"] });
+      }
+    };
+
+    try {
+      provider.on("block", onBlock);
+    } catch {
+      // fallback to polling below
+    }
+
+    pollInterval = window.setInterval(async () => {
+      try {
+        const bn = await provider.getBlockNumber();
+        if (bn > lastSeenBlock) {
+          lastSeenBlock = bn;
+          void queryClient.invalidateQueries({ queryKey: ["overview"] });
+          void queryClient.invalidateQueries({ queryKey: ["batches"] });
+        }
+      } catch {
+        // node offline
+      }
+    }, 8000);
+
+    return () => {
+      disposed = true;
+      if (reconnectTimer) clearTimeout(reconnectTimer);
+      if (pollInterval) clearInterval(pollInterval);
+      ws?.close();
+      try {
+        provider.off("block", onBlock);
+      } catch {
+        // ignore
+      }
+    };
+  }, [queryClient, setWsConnected, pushLiveEvent, pushDemoProgress, incrementUnread]);
+}

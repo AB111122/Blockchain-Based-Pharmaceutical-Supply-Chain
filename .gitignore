@@ -1,0 +1,15 @@
+node_modules/
+.env
+.env.local
+dist/
+build/
+coverage/
+coverage.json
+artifacts/
+cache/
+typechain-types/
+backend/dist/
+backend/local-ipfs/
+frontend/dist/
+*.log
+.DS_Store
