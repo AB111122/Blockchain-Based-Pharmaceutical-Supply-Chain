@@ -75,3 +75,28 @@ This document analyzes the primary adversarial threats facing a blockchain-based
   3. **Instant Sensor Revocation**: Compromised devices can be deactivated in one transaction via `revokeSensor(sensor)`.
   4. **Timestamp Drift Validation**: Readings older than 15 minutes or more than 5 minutes in the future are rejected (`InvalidTimestamp`).
   5. **Production Hardening Path**: Hardware secure elements (ATECC608A / TPM) signing readings inside tamper-evident cold-chain loggers with EIP-712 attested telemetry.
+
+---
+
+## Threat 7: Merkle Second-Preimage, Batch-Cross-Replay & Unbounded Read DoS
+
+- **Attack Vector**: An attacker submits an internal 64-byte Merkle node hash as a fabricated leaf (second-preimage attack), reuses a valid unit serial proof from Batch A against Batch B, or forces unbounded on-chain array iteration to cause RPC/gas DoS.
+- **Impact**: Forged unit authenticity, cross-batch proof reuse, or unavailable on-chain read calls for long-lived registries.
+- **Mitigations Implemented**:
+  1. **Double-Hashed Domain-Separated Leaves**: `BatchManager.computeUnitLeaf(batchId, serial)` computes `keccak256(bytes.concat(keccak256(abi.encode(batchId, serial))))`, binding every leaf to its `batchId` and preventing 64-byte internal-node collision with 32-byte leaves (matching OpenZeppelin `MerkleProof` v5).
+  2. **Paginated On-Chain Getters**: `RoleRegistry.getParticipants(offset, limit)`, `DrugRegistry.getDrugs(offset, limit)`, `BatchManager.getBatchHistory(batchId, offset, limit)`, and `ColdChainMonitor.getTemperatureLogs(batchId, offset, limit)` enforce explicit pagination (`limit > 0`, reverting with `InvalidPagination`) rather than returning unbounded arrays.
+  3. **Slot-Packed History Storage**: `PharmaTypes.HistoryEntry` packs `(address actor, BatchStatus status, uint64 timestamp)` into a single 29-byte storage slot, minimizing gas overhead per custody transition.
+
+---
+
+## Threat & Mitigation Summary Matrix
+
+| # | Threat | Target Contracts | Primary On-Chain Mitigations | Residual Risk / Production Hardening |
+|---|---|---|---|---|
+| 1 | Counterfeit Medicine Injection | `DrugRegistry`, `BatchManager` | `isApprovedWithRole(Manufacturer)`, unique `approvalNo`, double-hashed `unitsMerkleRoot`, `_dispensedUnits` lock | Physical packaging cloning before first dispense → pair with tamper-evident NFC/HSM seals |
+| 2 | Transaction & Telemetry Replay | `BatchManager`, `ColdChainMonitor` | EIP-155 nonces, bitmask `isTransitionAllowed`, deleted `_pendingTransfers`, consumed leaves, `[-900s, +300s]` timestamp bounds | Relayed stale readings within 15-min window → add monotonic sequence counter per sensor |
+| 3 | Unauthorized Custody / Workflow Bypass | `BatchManager` | `_update()` blocks direct ERC-721 transfers, `_expectedNextRole()` role order, two-step handshake, expiry/recall/flag guards | Colluding approved parties → regulatory audit logs & anomaly alerts |
+| 4 | Front-Running & Race Conditions | All 4 contracts | Recall allowed from any non-Recalled state (incl. `Dispensed`), receiver re-validation in `acceptTransfer`, `ReentrancyGuard`, `Pausable` | Public mempool MEV on mainnet → use private RPC / Flashbots Protect for emergency recalls |
+| 5 | Role-Key Compromise | `RoleRegistry`, `BatchManager` | Instant `revokeParticipant()`, live manufacturer check in `verifyBatch()`, self-revocation guard, multi-admin support | Single compromised admin key → deploy `DEFAULT_ADMIN_ROLE` behind Gnosis Safe multisig + Timelock |
+| 6 | IoT Sensor Spoofing | `ColdChainMonitor`, `BatchManager` | Explicit sensor registry, custody-scoped authorization (`currentOwner` / `pendingReceiver` / `Admin`), instant `revokeSensor()` | Compromised sensor private key → hardware secure element (ATECC608A / TPM) + EIP-712 attestation |
+| 7 | Merkle Second-Preimage & Read DoS | All 4 contracts | Double-hashed `batchId`-bound leaves, paginated getters (`offset`, `limit`), packed `HistoryEntry` storage | Large batch dispense arrays → enforce off-chain chunking (e.g., <=50 serials per tx) |

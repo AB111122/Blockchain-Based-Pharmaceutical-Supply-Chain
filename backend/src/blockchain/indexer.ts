@@ -812,6 +812,15 @@ export class ChainEventIndexer {
           batchId,
           txHash,
         });
+        wsHub.broadcast("ALERT", {
+          kind: "TEMPERATURE_BREACH",
+          batchId,
+          tempC: Number(tempC),
+          minC: Number(minC),
+          maxC: Number(maxC),
+          locationLabel: String(args.locationLabel),
+          txHash,
+        });
       }
     }
 

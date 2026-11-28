@@ -6,6 +6,7 @@ import { useThemeStore } from "@/store/useThemeStore";
 import { useWalletStore } from "@/store/useWalletStore";
 import { useRealtimeSync } from "@/hooks/useRealtimeSync";
 import { AppShell } from "@/components/layout/AppShell";
+import { RoleGuard } from "@/components/layout/RoleGuard";
 import { TxModalAndToasts } from "@/components/common/TxModal";
 
 // Public
@@ -90,28 +91,28 @@ function AppRoutes() {
             <Route path="/demo" element={<PageTransition><DemoPage /></PageTransition>} />
 
             {/* Admin / Regulator */}
-            <Route path="/admin" element={<PageTransition><AdminOverviewPage /></PageTransition>} />
-            <Route path="/admin/participants" element={<PageTransition><ParticipantsPage /></PageTransition>} />
-            <Route path="/admin/batches" element={<PageTransition><BatchMonitorPage /></PageTransition>} />
-            <Route path="/admin/alerts" element={<PageTransition><AlertsCenterPage /></PageTransition>} />
-            <Route path="/admin/audit" element={<PageTransition><AuditLogPage /></PageTransition>} />
+            <Route path="/admin" element={<RoleGuard allowedRoles={["Admin"]}><PageTransition><AdminOverviewPage /></PageTransition></RoleGuard>} />
+            <Route path="/admin/participants" element={<RoleGuard allowedRoles={["Admin"]}><PageTransition><ParticipantsPage /></PageTransition></RoleGuard>} />
+            <Route path="/admin/batches" element={<RoleGuard allowedRoles={["Admin"]}><PageTransition><BatchMonitorPage /></PageTransition></RoleGuard>} />
+            <Route path="/admin/alerts" element={<RoleGuard allowedRoles={["Admin"]}><PageTransition><AlertsCenterPage /></PageTransition></RoleGuard>} />
+            <Route path="/admin/audit" element={<RoleGuard allowedRoles={["Admin"]}><PageTransition><AuditLogPage /></PageTransition></RoleGuard>} />
 
             {/* Manufacturer */}
-            <Route path="/manufacturer" element={<PageTransition><MyBatchesPage /></PageTransition>} />
-            <Route path="/manufacturer/drugs" element={<PageTransition><RegisterDrugPage /></PageTransition>} />
-            <Route path="/manufacturer/create-batch" element={<PageTransition><CreateBatchPage /></PageTransition>} />
-            <Route path="/manufacturer/analytics" element={<PageTransition><ManufacturerAnalyticsPage /></PageTransition>} />
+            <Route path="/manufacturer" element={<RoleGuard allowedRoles={["Manufacturer"]}><PageTransition><MyBatchesPage /></PageTransition></RoleGuard>} />
+            <Route path="/manufacturer/drugs" element={<RoleGuard allowedRoles={["Manufacturer"]}><PageTransition><RegisterDrugPage /></PageTransition></RoleGuard>} />
+            <Route path="/manufacturer/create-batch" element={<RoleGuard allowedRoles={["Manufacturer"]}><PageTransition><CreateBatchPage /></PageTransition></RoleGuard>} />
+            <Route path="/manufacturer/analytics" element={<RoleGuard allowedRoles={["Manufacturer"]}><PageTransition><ManufacturerAnalyticsPage /></PageTransition></RoleGuard>} />
 
             {/* Distributor & Wholesaler */}
-            <Route path="/logistics" element={<PageTransition><IncomingShipmentsPage /></PageTransition>} />
-            <Route path="/logistics/inventory" element={<PageTransition><LogisticsInventoryPage /></PageTransition>} />
-            <Route path="/logistics/tracking" element={<PageTransition><ShipmentTrackingPage /></PageTransition>} />
-            <Route path="/logistics/transfers" element={<PageTransition><OutgoingTransfersPage /></PageTransition>} />
+            <Route path="/logistics" element={<RoleGuard allowedRoles={["Distributor", "Wholesaler"]}><PageTransition><IncomingShipmentsPage /></PageTransition></RoleGuard>} />
+            <Route path="/logistics/inventory" element={<RoleGuard allowedRoles={["Distributor", "Wholesaler"]}><PageTransition><LogisticsInventoryPage /></PageTransition></RoleGuard>} />
+            <Route path="/logistics/tracking" element={<RoleGuard allowedRoles={["Distributor", "Wholesaler"]}><PageTransition><ShipmentTrackingPage /></PageTransition></RoleGuard>} />
+            <Route path="/logistics/transfers" element={<RoleGuard allowedRoles={["Distributor", "Wholesaler"]}><PageTransition><OutgoingTransfersPage /></PageTransition></RoleGuard>} />
 
             {/* Pharmacy / Hospital */}
-            <Route path="/pharmacy" element={<PageTransition><ReceiveStockPage /></PageTransition>} />
-            <Route path="/pharmacy/inventory" element={<PageTransition><PharmacyInventoryPage /></PageTransition>} />
-            <Route path="/pharmacy/recalls" element={<PageTransition><RecallNoticesPage /></PageTransition>} />
+            <Route path="/pharmacy" element={<RoleGuard allowedRoles={["Pharmacy"]}><PageTransition><ReceiveStockPage /></PageTransition></RoleGuard>} />
+            <Route path="/pharmacy/inventory" element={<RoleGuard allowedRoles={["Pharmacy"]}><PageTransition><PharmacyInventoryPage /></PageTransition></RoleGuard>} />
+            <Route path="/pharmacy/recalls" element={<RoleGuard allowedRoles={["Pharmacy"]}><PageTransition><RecallNoticesPage /></PageTransition></RoleGuard>} />
 
             {/* Common */}
             <Route path="/batches/:batchId" element={<PageTransition><BatchDetailsPage /></PageTransition>} />

@@ -189,3 +189,38 @@ batchesRouter.post("/:batchId/serials", async (req, res, next) => {
     next(err);
   }
 });
+
+batchesRouter.get("/:batchId/events", async (req, res, next) => {
+  try {
+    const batchId = Number(req.params.batchId);
+    if (!Number.isInteger(batchId) || batchId <= 0) {
+      return res.status(400).json({ error: "Invalid batchId" });
+    }
+    const batch = await prisma.batch.findUnique({
+      where: { batchId },
+      select: { batchId: true },
+    });
+    if (!batch) {
+      return res.status(404).json({ error: "Batch not found" });
+    }
+
+    const [events, tempLogs, recallAcks] = await Promise.all([
+      prisma.batchEvent.findMany({
+        where: { batchId },
+        orderBy: [{ blockNumber: "asc" }, { logIndex: "asc" }],
+      }),
+      prisma.tempLog.findMany({
+        where: { batchId },
+        orderBy: [{ timestamp: "asc" }, { logIndex: "asc" }],
+      }),
+      prisma.recallAck.findMany({
+        where: { batchId },
+        orderBy: { timestamp: "asc" },
+      }),
+    ]);
+
+    res.json({ batchId, events, tempLogs, recallAcks });
+  } catch (err) {
+    next(err);
+  }
+});

@@ -386,6 +386,178 @@ describe("Comprehensive Branch & Revert Coverage", () => {
       batchManager,
       "EnforcedPause",
     );
+    await expect(batchManager.connect(admin).recallBatch(1n, "x")).to.be.revertedWithCustomError(
+      batchManager,
+      "EnforcedPause",
+    );
+    await expect(batchManager.connect(manufacturer).unpause()).to.be.revertedWithCustomError(
+      batchManager,
+      "Unauthorized",
+    );
+    await batchManager.connect(admin).unpause();
+  });
+
+  it("covers BatchManager modifier guards, InvalidStatusTransition, and monitor early-returns", async () => {
+    const {
+      batchManager,
+      coldChainMonitor,
+      admin,
+      manufacturer,
+      distributor,
+      wholesaler,
+      pharmacy,
+      serials,
+      tree,
+      now,
+    } = await loadFixture(baseFixture);
+
+    // batchMustExist guards across functions
+    await expect(batchManager.connect(admin).approveQuality(999n, "")).to.be.revertedWithCustomError(
+      batchManager,
+      "BatchNotFound",
+    );
+    await expect(
+      batchManager.connect(manufacturer).initiateTransfer(999n, distributor.address),
+    ).to.be.revertedWithCustomError(batchManager, "BatchNotFound");
+    await expect(batchManager.connect(manufacturer).cancelTransfer(999n)).to.be.revertedWithCustomError(
+      batchManager,
+      "BatchNotFound",
+    );
+    await expect(batchManager.connect(distributor).acceptTransfer(999n)).to.be.revertedWithCustomError(
+      batchManager,
+      "BatchNotFound",
+    );
+    await expect(
+      batchManager.connect(distributor).rejectTransfer(999n, "bad"),
+    ).to.be.revertedWithCustomError(batchManager, "BatchNotFound");
+    await expect(
+      batchManager.connect(admin).resolveRejected(999n, true, "ok"),
+    ).to.be.revertedWithCustomError(batchManager, "BatchNotFound");
+    await expect(
+      batchManager.connect(admin).resolveFlag(999n, true, "ok"),
+    ).to.be.revertedWithCustomError(batchManager, "BatchNotFound");
+    await expect(
+      batchManager.connect(pharmacy).dispenseUnits(999n, [serials[0]], [tree.getProof(serials[0])]),
+    ).to.be.revertedWithCustomError(batchManager, "BatchNotFound");
+    await expect(batchManager.connect(admin).recallBatch(999n, "bad")).to.be.revertedWithCustomError(
+      batchManager,
+      "BatchNotFound",
+    );
+    await expect(batchManager.connect(pharmacy).acknowledgeRecall(999n)).to.be.revertedWithCustomError(
+      batchManager,
+      "BatchNotFound",
+    );
+    await expect(batchManager.connect(admin).markExpired(999n)).to.be.revertedWithCustomError(
+      batchManager,
+      "BatchNotFound",
+    );
+    await expect(batchManager.getBatchHistory(999n, 0, 10)).to.be.revertedWithCustomError(
+      batchManager,
+      "BatchNotFound",
+    );
+    await expect(batchManager.getBatchOwnerAndPending(999n)).to.be.revertedWithCustomError(
+      batchManager,
+      "BatchNotFound",
+    );
+    await expect(batchManager.getTempBounds(999n)).to.be.revertedWithCustomError(
+      batchManager,
+      "BatchNotFound",
+    );
+    await expect(
+      batchManager.connect(admin).flagBatchFromMonitor(999n, "x"),
+    ).to.be.revertedWithCustomError(batchManager, "BatchNotFound");
+
+    // Non-admin guards on resolveRejected & resolveFlag
+    await expect(
+      batchManager.connect(manufacturer).resolveRejected(1n, true, "x"),
+    ).to.be.revertedWithCustomError(batchManager, "Unauthorized");
+    await expect(
+      batchManager.connect(manufacturer).resolveFlag(1n, true, "x"),
+    ).to.be.revertedWithCustomError(batchManager, "Unauthorized");
+
+    // InvalidStatusTransition inside _transitionStatus (calling approveQuality twice)
+    await batchManager.connect(manufacturer).approveQuality(1n, "");
+    await expect(batchManager.connect(manufacturer).approveQuality(1n, "")).to.be.revertedWithCustomError(
+      batchManager,
+      "InvalidStatusTransition",
+    );
+
+    // Trigger ColdChainMonitor breach on Rejected, Recalled, Dispensed, and Expired batches (early returns in flagBatchFromMonitor)
+    // Batch 1 -> Rejected
+    await batchManager.connect(manufacturer).initiateTransfer(1n, distributor.address);
+    await batchManager.connect(distributor).rejectTransfer(1n, "Damaged seal");
+    let ts = await time.latest();
+    await expect(
+      coldChainMonitor.connect(admin).logTemperature(1n, 250, 0, 0, "Quarantine bay", ts),
+    )
+      .to.emit(coldChainMonitor, "TemperatureBreach")
+      .and.not.to.emit(batchManager, "BatchFlagged");
+
+    // Batch 1 -> Recalled
+    await batchManager.connect(admin).recallBatch(1n, "Escalated");
+    ts = await time.latest();
+    await expect(
+      coldChainMonitor.connect(admin).logTemperature(1n, 250, 0, 0, "Recall vault", ts),
+    )
+      .to.emit(coldChainMonitor, "TemperatureBreach")
+      .and.not.to.emit(batchManager, "BatchFlagged");
+
+    // Batch 2 -> fully Dispensed
+    const s2 = generateUnitSerials(2, 1);
+    const t2 = buildUnitMerkleTree(2, s2);
+    await batchManager.connect(manufacturer).createBatch({
+      drugId: 1n,
+      mfgDate: BigInt(now - 10),
+      expiryDate: BigInt(now + 2000),
+      quantity: 1,
+      minTemp: 20,
+      maxTemp: 80,
+      certificateCID: "bafy-disp-2",
+      unitsMerkleRoot: t2.root,
+    });
+    await batchManager.connect(manufacturer).approveQuality(2n, "");
+    await batchManager.connect(manufacturer).initiateTransfer(2n, distributor.address);
+    await batchManager.connect(distributor).acceptTransfer(2n);
+    await batchManager.connect(distributor).initiateTransfer(2n, wholesaler.address);
+    await batchManager.connect(wholesaler).acceptTransfer(2n);
+    await batchManager.connect(wholesaler).initiateTransfer(2n, pharmacy.address);
+    await batchManager.connect(pharmacy).acceptTransfer(2n);
+    await batchManager.connect(pharmacy).dispenseUnits(2n, [s2[0]], [t2.getProof(s2[0])]);
+    ts = await time.latest();
+    await expect(
+      coldChainMonitor.connect(admin).logTemperature(2n, 250, 0, 0, "Post-dispense log", ts),
+    )
+      .to.emit(coldChainMonitor, "TemperatureBreach")
+      .and.not.to.emit(batchManager, "BatchFlagged");
+
+    // Batch 3 -> Expired
+    const s3 = generateUnitSerials(3, 1);
+    const t3 = buildUnitMerkleTree(3, s3);
+    await batchManager.connect(manufacturer).createBatch({
+      drugId: 1n,
+      mfgDate: BigInt(now - 10),
+      expiryDate: BigInt(now + 100),
+      quantity: 1,
+      minTemp: 20,
+      maxTemp: 80,
+      certificateCID: "bafy-exp-3",
+      unitsMerkleRoot: t3.root,
+    });
+    await time.increase(200);
+    await batchManager.connect(admin).markExpired(3n);
+    ts = await time.latest();
+    await expect(
+      coldChainMonitor.connect(admin).logTemperature(3n, 250, 0, 0, "Expired storage", ts),
+    )
+      .to.emit(coldChainMonitor, "TemperatureBreach")
+      .and.not.to.emit(batchManager, "BatchFlagged");
+
+    // flagBatchFromMonitor when BatchManager is paused reverts EnforcedPause
+    await batchManager.connect(admin).pause();
+    ts = await time.latest();
+    await expect(
+      coldChainMonitor.connect(admin).logTemperature(3n, 250, 0, 0, "Paused check", ts),
+    ).to.be.revertedWithCustomError(batchManager, "EnforcedPause");
     await batchManager.connect(admin).unpause();
   });
 });

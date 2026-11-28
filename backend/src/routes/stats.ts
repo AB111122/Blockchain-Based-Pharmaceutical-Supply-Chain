@@ -5,7 +5,11 @@ import { getIpfsStatus } from "../services/ipfs";
 
 export const statsRouter = Router();
 
-statsRouter.get("/overview", async (_req, res, next) => {
+async function handleOverview(
+  _req: import("express").Request,
+  res: import("express").Response,
+  next: import("express").NextFunction,
+) {
   try {
     const [
       totalBatches,
@@ -108,4 +112,7 @@ statsRouter.get("/overview", async (_req, res, next) => {
   } catch (err) {
     next(err);
   }
-});
+}
+
+statsRouter.get("/", handleOverview);
+statsRouter.get("/overview", handleOverview);

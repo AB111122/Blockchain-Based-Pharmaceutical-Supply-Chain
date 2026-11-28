@@ -2,8 +2,25 @@ import path from "path";
 import fs from "fs";
 import dotenv from "dotenv";
 
+// Resolve repository root cleanly whether running via tsx (backend/src) or compiled JS (backend/dist/backend/src)
+function resolveRepoRoot(startDir: string): string {
+  let dir = startDir;
+  for (let i = 0; i < 6; i++) {
+    if (
+      fs.existsSync(path.join(dir, "hardhat.config.ts")) ||
+      fs.existsSync(path.join(dir, "shared", "deployments.json"))
+    ) {
+      return dir;
+    }
+    const parent = path.dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+  return path.resolve(startDir, "../..");
+}
+
 // Load root .env first, then optional backend/.env
-const rootDir = path.resolve(__dirname, "../..");
+const rootDir = resolveRepoRoot(__dirname);
 dotenv.config({ path: path.join(rootDir, ".env") });
 dotenv.config({ path: path.join(rootDir, "backend", ".env") });
 

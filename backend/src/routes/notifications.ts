@@ -28,7 +28,9 @@ notificationsRouter.get("/", async (req, res, next) => {
 notificationsRouter.patch("/:id/read", async (req, res, next) => {
   try {
     const id = Number(req.params.id);
-    if (!Number.isInteger(id)) return res.status(400).json({ error: "Invalid id" });
+    if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: "Invalid id" });
+    const existing = await prisma.notification.findUnique({ where: { id } });
+    if (!existing) return res.status(404).json({ error: "Notification not found" });
     const notification = await prisma.notification.update({
       where: { id },
       data: { read: true },
