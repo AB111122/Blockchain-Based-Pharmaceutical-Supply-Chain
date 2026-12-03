@@ -4,13 +4,13 @@
 
 | Contract | Statements | Branches | Functions | Lines |
 |---|---:|---:|---:|---:|
-| `BatchManager.sol` | 100.00% | 88.21% | 100.00% | 99.00% |
+| `BatchManager.sol` | 100.00% | 97.50% | 100.00% | 99.33% |
 | `ColdChainMonitor.sol` | 100.00% | 97.30% | 100.00% | 100.00% |
 | `DrugRegistry.sol` | 100.00% | 95.45% | 100.00% | 100.00% |
 | `RoleRegistry.sol` | 100.00% | 98.00% | 100.00% | 99.03% |
-| **Total** | **100.00%** | **92.17%** | **100.00%** | **99.25%** |
+| **Total** | **100.00%** | **97.39%** | **100.00%** | **99.44%** |
 
-All 22 test suites pass (`npx hardhat test`) and exceed the **>90% line and branch coverage** target.
+All **23 smart-contract tests** (`npx hardhat test`) and **10 backend Supertest + WebSocket API tests** (`npm --prefix backend test`) pass, exceeding the **>90% line and branch coverage** target on every individual contract.
 
 ---
 
@@ -43,4 +43,16 @@ All 22 test suites pass (`npx hardhat test`) and exceed the **>90% line and bran
 
 ### 5. `test/EndToEndJourney.test.ts` & `test/EdgeBranches.test.ts`
 - **TC-E2E-01**: Full lifecycle of `Insulin glargine 100IU/mL` (2–8°C) from Manufacturer → QA → Distributor (IoT sensor readings) → Wholesaler → Pharmacy → Merkle unit dispensing → zero-wallet consumer verification.
-- **TC-EDGE-01..04**: Exhaustive branch tests across `whenNotPaused`, revoked handlers, expired transit cancellation, recalled dispense blocks, and sub-zero cold-chain breaches.
+- **TC-EDGE-01..05**: Exhaustive branch tests across `whenNotPaused`, `batchMustExist`, `onlyAdmin`, `InvalidStatusTransition`, `flagBatchFromMonitor` early-return states (`Rejected`, `Recalled`, `Dispensed`, `Expired`), revoked handlers, expired transit cancellation, recalled dispense blocks, and sub-zero cold-chain breaches.
+
+### 6. Backend API & WebSocket Integration Suite (`backend/tests/api.test.ts` — 10 tests)
+- **TC-API-01**: `GET /api/health` database connectivity check.
+- **TC-API-02**: `GET /api/participants` & `/api/participants/:wallet` role/status/search filtering and activity lookup.
+- **TC-API-03**: `GET /api/drugs` formulation search and batch count aggregation.
+- **TC-API-04**: `GET /api/batches`, `/api/batches/:batchId`, `/api/batches/:batchId/events`, and `/api/batches/:batchId/serials` input validation.
+- **TC-API-05**: `GET /api/events`, `/api/audit`, and `/api/audit/export.csv` immutable audit log retrieval and RFC-4180 CSV export.
+- **TC-API-06**: `GET /api/alerts` aggregation of temperature breaches, expired/near-expiry stock, suspicious scans, and recalls.
+- **TC-API-07**: `POST /api/scans` & `GET /api/scans?suspicious=true` persistence plus real-time WebSocket `ALERT` and `NOTIFICATION` push verification.
+- **TC-API-08**: `GET /api/notifications`, `PATCH /api/notifications/:id/read` (including `400` and `404`), and `POST /api/notifications/read-all`.
+- **TC-API-09**: `GET /api/stats/overview` and `GET /api/analytics` KPI counters, charts, and indexer metadata.
+- **TC-API-10**: `GET /api/ipfs/status`, `POST /api/ipfs/upload` (JSON & multipart file), and `GET /api/ipfs/:cid` round-trip retrieval.

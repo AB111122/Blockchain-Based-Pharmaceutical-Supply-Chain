@@ -25,6 +25,8 @@ export function NotificationsPage() {
 
   const handleMarkRead = async (id: number) => {
     await api.markNotificationRead(id);
+    const currentUnread = (data?.notifications || []).filter((n: any) => !n.read && n.id !== id).length;
+    setUnreadCount(currentUnread);
     await queryClient.invalidateQueries({ queryKey: ["notifications"] });
   };
 

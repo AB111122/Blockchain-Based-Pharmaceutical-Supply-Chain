@@ -38,4 +38,4 @@ Run `npm run dev:all` from the repository root and open `http://localhost:5173`.
 2. Briefly show **Audit & Reports** (`/admin/audit`) and click **Export PDF** to demonstrate regulator-ready compliance reporting.
 
 ### Minute 4:30 – 5:00 | Engineering Rigor & Q&A Wrap-Up
-- Mention: **4 modular contracts under 24 KiB**, **22/22 passing tests**, **99.25% line & 92.17% branch coverage**, **restart-safe/reorg-aware indexer**, **IPFS Pinata + visible DEV MODE fallback**, and **future roadmap** (hardware TPM IoT sensors, ZKPs, Ethereum L2 rollups, OpenFDA integration).
+- Mention: **4 modular contracts under 24 KiB**, **23/23 smart-contract tests + 10/10 Supertest API tests passing**, **99.44% line & 97.39% branch coverage**, **restart-safe/reorg-aware indexer**, **IPFS Pinata + visible DEV MODE fallback**, and **future roadmap** (hardware TPM IoT sensors, ZKPs, Ethereum L2 rollups, OpenFDA integration).

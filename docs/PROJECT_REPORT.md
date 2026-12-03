@@ -39,7 +39,7 @@ PharmaChain directly addresses all four gaps using hybrid ERC-721 batch tokens +
 - **Frontend**: React 18 + Vite + TypeScript, TailwindCSS design tokens (dark/light), Recharts, React-Leaflet route maps, `qrcode.react`, `html5-qrcode`, `jsPDF` label & audit exports, ethers v6 + MetaMask + WalletConnect.
 
 ## 8. Results & Verification
-- **Test & Coverage Results**: 22/22 automated tests passing; **100% statement**, **100% function**, **99.25% line**, and **92.17% branch** coverage.
+- **Test & Coverage Results**: 23/23 smart-contract tests passing (**100% statement**, **100% function**, **99.44% line**, and **97.39% branch** coverage — every contract >95% across all metrics) plus 10/10 backend Supertest + WebSocket API integration tests passing.
 - **Bytecode Efficiency**: Largest contract (`BatchManager`) compiles to 22.83 KiB (under the 24 KiB EVM limit).
 - **End-to-End Verification**: Full lifecycle, cold-chain auto-flagging, recall acknowledgement, and counterfeit QR detection all execute as real on-chain transactions in `< 5 seconds` locally.
 
