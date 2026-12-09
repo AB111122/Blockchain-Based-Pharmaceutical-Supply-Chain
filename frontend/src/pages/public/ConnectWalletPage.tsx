@@ -20,6 +20,7 @@ import { useTxStore } from "@/store/useTxStore";
 import { Button, Card, Input, Label, Select } from "@/components/ui/primitives";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { BlockchainProofChip } from "@/components/common/BlockchainProofChip";
+import { ErrorState, LoadingState } from "@/components/common/StateViews";
 
 const ROLE_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
   Admin: ShieldCheck,
@@ -45,7 +46,12 @@ export function ConnectWalletPage() {
   } = useWalletStore();
   const { executeTx, addToast } = useTxStore();
 
-  const { data: demoConfig } = useQuery({
+  const {
+    data: demoConfig,
+    isLoading: loadingDemoConfig,
+    isError: demoConfigError,
+    refetch: refetchDemoConfig,
+  } = useQuery({
     queryKey: ["demo-config"],
     queryFn: api.getDemoConfig,
   });
@@ -311,7 +317,15 @@ export function ConnectWalletPage() {
       )}
 
       {/* Local Hardhat Pre-Funded Role Signers (Real RPC Transactions) */}
-      {demoAccountsList.length > 0 && (
+      {loadingDemoConfig ? (
+        <LoadingState rows={2} />
+      ) : demoConfigError ? (
+        <ErrorState
+          title="Local Signer Config Unavailable"
+          message="Could not fetch deployed local Hardhat demo accounts from the backend API."
+          onRetry={() => void refetchDemoConfig()}
+        />
+      ) : demoAccountsList.length > 0 && (
         <Card className="space-y-4">
           <div>
             <h2 className="text-base font-bold text-foreground">

@@ -27,7 +27,7 @@ import { BatchTimeline } from "@/components/common/BatchTimeline";
 import { TempChart } from "@/components/common/TempChart";
 import { RouteMap } from "@/components/common/RouteMap";
 import { QRScanner } from "@/components/common/QRScanner";
-import { LoadingState, ErrorState } from "@/components/common/StateViews";
+import { EmptyState, LoadingState, ErrorState } from "@/components/common/StateViews";
 
 type Verdict = "AUTHENTIC" | "SUSPICIOUS" | "RECALLED" | "EXPIRED" | "FLAGGED";
 
@@ -288,6 +288,13 @@ export function VerifyMedicinePage() {
 
       {loading && <LoadingState rows={3} />}
       {error && <ErrorState message={error} onRetry={() => void runVerification(batchInput, serialInput)} />}
+      {!result && !loading && !error && (
+        <EmptyState
+          title="Ready to Verify Any Medicine Batch"
+          description="Scan a package QR label or enter a Batch ID (and optional Unit Serial) above to verify authenticity directly against the Ethereum blockchain."
+          icon={QrCode}
+        />
+      )}
 
       {result && !loading && (
         <motion.div

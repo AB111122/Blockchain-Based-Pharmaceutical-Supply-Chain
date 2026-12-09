@@ -10,7 +10,7 @@
 | `RoleRegistry.sol` | 100.00% | 98.00% | 100.00% | 99.03% |
 | **Total** | **100.00%** | **97.39%** | **100.00%** | **99.44%** |
 
-All **23 smart-contract tests** (`npx hardhat test`) and **10 backend Supertest + WebSocket API tests** (`npm --prefix backend test`) pass, exceeding the **>90% line and branch coverage** target on every individual contract.
+All **24 smart-contract tests** (`npx hardhat test`) and **10 backend Supertest + WebSocket API tests** (`npm --prefix backend test`) pass, exceeding the **>90% line and branch coverage** target on every individual contract.
 
 ---
 
@@ -35,6 +35,7 @@ All **23 smart-contract tests** (`npx hardhat test`) and **10 backend Supertest 
 - **TC-BM-03**: Explicit transition table checks, `approveQuality`, `initiateTransfer` role/status checks, `cancelTransfer`, `rejectTransfer` → `Rejected`, `resolveRejected` (both resume and escalate to `Recalled`), and revoked receiver protection on `acceptTransfer`.
 - **TC-BM-04**: Admin `flagBatch` blocking transfers, `resolveFlag` (resume & recall), `recallBatch`, `acknowledgeRecall` (preventing duplicate ack & unapproved caller), `markExpired` (before/after expiry), `verifyBatch` on valid/expired/non-existent IDs, paginated `getBatchHistory`, and pause/unpause.
 - **TC-BM-05**: Client-side Merkle proof generation & on-chain `verifyUnit`, partial dispensing (`ReceivedByPharmacy → PartiallyDispensed`), double-dispense prevention (`UnitAlreadyDispensed`), invalid proof rejection (`InvalidUnitProof`), over-quantity rejection, full dispense (`Dispensed`), and post-dispense regulatory recall.
+- **TC-BM-06**: Approved manufacturer minting gate (unregistered, non-manufacturer, and revoked manufacturers revert `Unauthorized`), live authenticity revocation (`verifyBatch` returns `exists: true, authentic: false` after manufacturer revocation), and restoration of `authentic: true` upon re-approval.
 
 ### 4. `test/ColdChainMonitor.test.ts`
 - **TC-CC-01**: Constructor zero-address checks.

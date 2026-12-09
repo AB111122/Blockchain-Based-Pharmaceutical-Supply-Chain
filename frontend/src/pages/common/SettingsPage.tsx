@@ -8,13 +8,19 @@ import { useRealtimeStore } from "@/store/useRealtimeStore";
 import { Button, Card } from "@/components/ui/primitives";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { BlockchainProofChip } from "@/components/common/BlockchainProofChip";
+import { ErrorState, LoadingState } from "@/components/common/StateViews";
 
 export function SettingsPage() {
   const { theme, setTheme } = useThemeStore();
   const { address, chainId, mode, profile, disconnect, switchNetwork } = useWalletStore();
   const { wsConnected, ipfsDevMode, ipfsLabel } = useRealtimeStore();
 
-  const { data: cfg } = useQuery({
+  const {
+    data: cfg,
+    isLoading: loadingCfg,
+    isError: cfgError,
+    refetch: refetchCfg,
+  } = useQuery({
     queryKey: ["demo-config"],
     queryFn: api.getDemoConfig,
   });
@@ -133,7 +139,15 @@ export function SettingsPage() {
           </div>
         </div>
 
-        {cfg?.contracts && (
+        {loadingCfg ? (
+          <LoadingState rows={2} />
+        ) : cfgError ? (
+          <ErrorState
+            title="Contract Deployment Config Unavailable"
+            message="Could not fetch active contract addresses from the backend."
+            onRetry={() => void refetchCfg()}
+          />
+        ) : cfg?.contracts && (
           <div className="space-y-2 border-t border-border/70 pt-3">
             <p className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
               <ShieldCheck className="h-3.5 w-3.5 text-primary" /> Active Smart Contracts

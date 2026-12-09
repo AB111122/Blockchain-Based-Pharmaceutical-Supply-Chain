@@ -29,7 +29,7 @@ beforeAll(async () => {
     user: TEST_PG_USER,
     password: TEST_PG_PASS,
     port: TEST_PG_PORT,
-    persistent: false,
+    persistent: true,
   });
   await pg.initialise();
   await pg.start();

@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRealtimeStore } from "@/store/useRealtimeStore";
 import { useWalletStore } from "@/store/useWalletStore";
-import { getReadProvider } from "@/lib/blockchain";
+import { getContractAddresses, getReadProvider } from "@/lib/blockchain";
 import { api } from "@/lib/api";
 
 function resolveWsUrl(): string {
@@ -78,9 +78,10 @@ export function useRealtimeSync() {
 
     connect();
 
-    // Direct ethers v6 provider.on("block") listener + polling fallback
+    // Direct ethers v6 provider.on contract event & block subscription + polling fallback
     let pollInterval: number | null = null;
     let lastSeenBlock = 0;
+    let activeLogFilter: { address: string[] } | null = null;
     const provider = getReadProvider();
 
     const onBlock = (blockNumber: number) => {
@@ -90,11 +91,35 @@ export function useRealtimeSync() {
       }
     };
 
+    const onContractLog = () => {
+      void queryClient.invalidateQueries({ queryKey: ["overview"] });
+      void queryClient.invalidateQueries({ queryKey: ["batches"] });
+      void queryClient.invalidateQueries({ queryKey: ["alerts"] });
+      void queryClient.invalidateQueries({ queryKey: ["audit-logs"] });
+    };
+
     try {
       provider.on("block", onBlock);
     } catch {
       // fallback to polling below
     }
+
+    getContractAddresses()
+      .then((addrs) => {
+        if (disposed) return;
+        activeLogFilter = {
+          address: [
+            addrs.RoleRegistry,
+            addrs.DrugRegistry,
+            addrs.BatchManager,
+            addrs.ColdChainMonitor,
+          ],
+        };
+        provider.on(activeLogFilter, onContractLog);
+      })
+      .catch(() => {
+        // fallback to polling below
+      });
 
     pollInterval = window.setInterval(async () => {
       try {
@@ -116,6 +141,9 @@ export function useRealtimeSync() {
       ws?.close();
       try {
         provider.off("block", onBlock);
+        if (activeLogFilter) {
+          provider.off(activeLogFilter, onContractLog);
+        }
       } catch {
         // ignore
       }

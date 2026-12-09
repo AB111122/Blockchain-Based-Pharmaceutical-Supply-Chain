@@ -24,7 +24,7 @@ import { api } from "@/lib/api";
 import { useRealtimeStore } from "@/store/useRealtimeStore";
 import { formatDateTime } from "@/lib/utils";
 import { Card, Button } from "@/components/ui/primitives";
-import { AnimatedCounter, ErrorState, LoadingState } from "@/components/common/StateViews";
+import { AnimatedCounter, EmptyState, ErrorState, LoadingState } from "@/components/common/StateViews";
 import { BlockchainProofChip } from "@/components/common/BlockchainProofChip";
 
 export function AdminOverviewPage() {
@@ -227,27 +227,35 @@ export function AdminOverviewPage() {
           </span>
         </div>
 
-        <div className="divide-y divide-border/70">
-          {combinedFeed.map((ev: any, idx: number) => (
-            <div
-              key={`${ev.txHash}-${ev.eventName}-${idx}`}
-              className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between"
-            >
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="rounded-md bg-primary/10 px-2 py-0.5 font-mono text-[11px] font-semibold text-primary">
-                    {ev.contractName}.{ev.eventName}
-                  </span>
-                  <span className="text-xs text-muted-foreground">
-                    Block #{ev.blockNumber} • {formatDateTime(ev.timestamp)}
-                  </span>
+        {combinedFeed.length === 0 ? (
+          <EmptyState
+            title="No On-Chain Activity Indexed Yet"
+            description="Transactions emitted by RoleRegistry, DrugRegistry, BatchManager, and ColdChainMonitor will stream here in real time."
+            icon={Activity}
+          />
+        ) : (
+          <div className="divide-y divide-border/70">
+            {combinedFeed.map((ev: any, idx: number) => (
+              <div
+                key={`${ev.txHash}-${ev.eventName}-${idx}`}
+                className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="rounded-md bg-primary/10 px-2 py-0.5 font-mono text-[11px] font-semibold text-primary">
+                      {ev.contractName}.{ev.eventName}
+                    </span>
+                    <span className="text-xs text-muted-foreground">
+                      Block #{ev.blockNumber} • {formatDateTime(ev.timestamp)}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-sm text-foreground">{ev.summary}</p>
                 </div>
-                <p className="mt-1 text-sm text-foreground">{ev.summary}</p>
+                <BlockchainProofChip hash={ev.txHash} type="tx" />
               </div>
-              <BlockchainProofChip hash={ev.txHash} type="tx" />
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
       </Card>
     </div>
   );

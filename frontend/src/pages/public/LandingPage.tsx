@@ -17,7 +17,7 @@ import {
   Warehouse,
 } from "lucide-react";
 import { api } from "@/lib/api";
-import { Button, Card } from "@/components/ui/primitives";
+import { Button, Card, Skeleton } from "@/components/ui/primitives";
 import { AnimatedCounter, ErrorState } from "@/components/common/StateViews";
 
 const JOURNEY_STEPS = [
@@ -84,7 +84,7 @@ const SUPPLY_CHAIN_NODES = [
 ];
 
 export function LandingPage() {
-  const { data, isError, refetch } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["overview"],
     queryFn: api.getOverview,
   });
@@ -178,7 +178,17 @@ export function LandingPage() {
 
       {/* Live On-Chain Stats */}
       <section aria-label="Live blockchain metrics">
-        {isError ? (
+        {isLoading ? (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4" role="status" aria-label="Loading blockchain metrics">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <Card key={i} className="space-y-3">
+                <Skeleton className="h-4 w-28" />
+                <Skeleton className="h-8 w-16" />
+                <Skeleton className="h-3 w-36" />
+              </Card>
+            ))}
+          </div>
+        ) : isError ? (
           <ErrorState
             title="Live Indexer Temporarily Unreachable"
             message="Start the local Hardhat node and backend indexer to stream real-time blockchain statistics."

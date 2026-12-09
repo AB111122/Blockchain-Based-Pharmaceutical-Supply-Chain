@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertOctagon, CheckCircle2, Eye } from "lucide-react";
+import { AlertOctagon, CheckCircle2, ExternalLink, Eye, X } from "lucide-react";
 import { api } from "@/lib/api";
 import { getWriteContracts } from "@/lib/blockchain";
 import { useWalletStore } from "@/store/useWalletStore";
@@ -10,6 +10,7 @@ import { formatDate, formatTemp } from "@/lib/utils";
 import { Button, DialogModal, Input, Label, Select } from "@/components/ui/primitives";
 import { DataTable, type ColumnDef } from "@/components/common/DataTable";
 import { StatusBadge } from "@/components/common/StatusBadge";
+import { BlockchainProofChip } from "@/components/common/BlockchainProofChip";
 import { ErrorState, LoadingState } from "@/components/common/StateViews";
 
 export function BatchMonitorPage() {
@@ -19,6 +20,7 @@ export function BatchMonitorPage() {
   const { executeTx } = useTxStore();
 
   const [statusFilter, setStatusFilter] = useState("ALL");
+  const [drawerBatch, setDrawerBatch] = useState<any | null>(null);
   const [recallTarget, setRecallTarget] = useState<any | null>(null);
   const [recallReason, setRecallReason] = useState("");
   const [resolveTarget, setResolveTarget] = useState<{ batch: any; type: "Flagged" | "Rejected" } | null>(
@@ -150,8 +152,8 @@ export function BatchMonitorPage() {
       header: "Actions",
       render: (b) => (
         <div className="flex flex-wrap items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
-          <Button size="sm" variant="ghost" onClick={() => navigate(`/batches/${b.batchId}`)}>
-            <Eye className="h-3.5 w-3.5" /> Details
+          <Button size="sm" variant="ghost" onClick={() => setDrawerBatch(b)}>
+            <Eye className="h-3.5 w-3.5" /> Inspect
           </Button>
           {isAdmin && (b.status === "Flagged" || b.status === "Rejected") && (
             <Button
@@ -187,7 +189,7 @@ export function BatchMonitorPage() {
       <DataTable
         data={data?.batches || []}
         columns={columns}
-        onRowClick={(b) => navigate(`/batches/${b.batchId}`)}
+        onRowClick={(b) => setDrawerBatch(b)}
         searchPlaceholder="Search batch ID, medicine name, holder…"
         searchFields={(b) => `${b.batchId} ${b.drug?.name} ${b.ownerInfo?.name} ${b.status}`}
         filterElement={
@@ -213,6 +215,129 @@ export function BatchMonitorPage() {
           </Select>
         }
       />
+
+      {/* Batch Details Slide-Over Drawer */}
+      {drawerBatch && (
+        <div
+          className="fixed inset-0 z-50 flex justify-end bg-slate-950/55 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Batch #${drawerBatch.batchId} quick details`}
+          onClick={() => setDrawerBatch(null)}
+        >
+          <div
+            className="flex h-full w-full max-w-md flex-col justify-between border-l border-border bg-card p-6 shadow-2xl overflow-y-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="space-y-5">
+              <div className="flex items-start justify-between gap-3 border-b border-border pb-4">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono text-lg font-extrabold text-primary">
+                      Batch #{drawerBatch.batchId}
+                    </span>
+                    <StatusBadge status={drawerBatch.status} />
+                  </div>
+                  <p className="mt-1 text-base font-bold text-foreground">
+                    {drawerBatch.drug?.name}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {drawerBatch.drug?.genericName} • {drawerBatch.drug?.approvalNo}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setDrawerBatch(null)}
+                  aria-label="Close details drawer"
+                  className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3 rounded-xl border border-border bg-muted/30 p-4 text-xs">
+                <div>
+                  <p className="text-muted-foreground">Current Holder</p>
+                  <p className="mt-0.5 font-semibold text-foreground">
+                    {drawerBatch.ownerInfo?.name || "—"}
+                  </p>
+                  <p className="text-muted-foreground">{drawerBatch.ownerInfo?.role}</p>
+                </div>
+                <div>
+                  <p className="text-muted-foreground">Remaining Units</p>
+                  <p className="mt-0.5 font-mono text-sm font-bold text-foreground">
+                    {drawerBatch.remainingQuantity} / {drawerBatch.quantity}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-muted-foreground">Safe Temperature</p>
+                  <p className="mt-0.5 font-semibold text-foreground">
+                    {formatTemp(drawerBatch.minTemp)} – {formatTemp(drawerBatch.maxTemp)}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-muted-foreground">Expiry Date</p>
+                  <p className="mt-0.5 font-semibold text-foreground">
+                    {formatDate(drawerBatch.expiryDate)}
+                  </p>
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  Cryptographic Proofs
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <BlockchainProofChip hash={drawerBatch.txHash} type="tx" label="Mint Tx" />
+                  <BlockchainProofChip
+                    hash={drawerBatch.unitsMerkleRoot}
+                    type="cid"
+                    label="Merkle Root"
+                  />
+                </div>
+              </div>
+
+              {drawerBatch.recallReason && (
+                <div className="rounded-xl border border-danger/35 bg-danger/10 p-3 text-xs text-danger">
+                  <strong>Recall Reason:</strong> {drawerBatch.recallReason}
+                </div>
+              )}
+              {drawerBatch.flagReason && (
+                <div className="rounded-xl border border-warning/35 bg-warning/10 p-3 text-xs text-amber-900 dark:text-amber-200">
+                  <strong>Flag Reason:</strong> {drawerBatch.flagReason}
+                </div>
+              )}
+            </div>
+
+            <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  const id = drawerBatch.batchId;
+                  setDrawerBatch(null);
+                  navigate(`/batches/${id}`);
+                }}
+              >
+                <ExternalLink className="h-4 w-4" /> Full Batch Page
+              </Button>
+              {isAdmin && drawerBatch.status !== "Recalled" && (
+                <Button
+                  variant="danger"
+                  size="sm"
+                  onClick={() => {
+                    const target = drawerBatch;
+                    setDrawerBatch(null);
+                    setRecallTarget(target);
+                  }}
+                >
+                  <AlertOctagon className="h-4 w-4" /> Recall Batch
+                </Button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Recall Modal */}
       <DialogModal

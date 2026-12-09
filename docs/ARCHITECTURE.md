@@ -144,3 +144,9 @@ stateDiagram-v2
     Expired --> Recalled : recallBatch()
     Recalled --> [*]
 ```
+
+## 5. Modular Contract Split: Why `ColdChainMonitor` Is a Separate Contract
+
+1. **EIP-170 24 KiB Bytecode Limit**: With Solidity `0.8.24` (`optimizer: 200 runs`), `BatchManager.sol` compiles to **`22.831 KiB`** deployed bytecode (`23.776 KiB` initcode) and `ColdChainMonitor.sol` compiles to **`7.684 KiB`** (`8.078 KiB` initcode). Combining cold-chain telemetry, IoT sensor management, and ERC-721 custody/Merkle dispensing into a single contract would exceed ~30 KiB and fail Ethereum's strict `24.576 KiB` (`24,576` bytes) EIP-170 contract size cap.
+2. **Separation of Concerns & Least-Privilege Coupling**: `BatchManager` focuses exclusively on ERC-721 ownership, the 12-state lifecycle bitmask, two-step custody handshakes, Merkle unit dispensing, recall, and expiry. `ColdChainMonitor` owns IoT sensor registration/revocation, timestamp-drift enforcement (`[-900s, +300s]`), and telemetry storage, interacting with `BatchManager` solely through `IBatchManager` views (`batchExists`, `getBatchOwnerAndPending`, `getTempBounds`) and the single privileged callback `flagBatchFromMonitor()` (restricted via `msg.sender == coldChainMonitor`).
+3. **Independent Circuit Breaking & Future Upgradability**: Regulators can pause telemetry via `ColdChainMonitor.pause()` without freezing emergency recalls or custody resolutions in `BatchManager`, and can upgrade to an EIP-712 hardware-attested sensor module in production by calling `BatchManager.setColdChainMonitor(newMonitor)` without migrating ERC-721 batch tokens or custody history.

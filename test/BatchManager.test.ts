@@ -514,4 +514,61 @@ describe("BatchManager", () => {
       batchManager.connect(manufacturer).recallBatch(1n, "Post-market safety advisory"),
     ).to.emit(batchManager, "BatchRecalled");
   });
+
+  it("restricts minting to approved manufacturers and reports revoked minter as not authentic in verifyBatch", async () => {
+    const { batchManager, roleRegistry, admin, manufacturer, distributor, other, now, tree } =
+      await loadFixture(deployedWithDrugFixture);
+
+    const validInput = {
+      drugId: 1n,
+      mfgDate: BigInt(now - 10),
+      expiryDate: BigInt(now + 86400 * 30),
+      quantity: 5,
+      minTemp: 20,
+      maxTemp: 80,
+      certificateCID: "bafy-auth-cert",
+      unitsMerkleRoot: tree.root,
+    };
+
+    // Unregistered wallet and non-manufacturer roles cannot mint
+    await expect(
+      batchManager.connect(other).createBatch(validInput),
+    ).to.be.revertedWithCustomError(batchManager, "Unauthorized");
+    await expect(
+      batchManager.connect(distributor).createBatch(validInput),
+    ).to.be.revertedWithCustomError(batchManager, "Unauthorized");
+
+    // Approved manufacturer mints Batch #1 -> verifyBatch reports exists=true, authentic=true
+    await batchManager.connect(manufacturer).createBatch(validInput);
+    const beforeRevoke = await batchManager.verifyBatch(1n);
+    expect(beforeRevoke.exists).to.equal(true);
+    expect(beforeRevoke.authentic).to.equal(true);
+
+    // Revoke manufacturer -> cannot mint new batches AND verifyBatch reports authentic=false
+    await roleRegistry
+      .connect(admin)
+      .revokeParticipant(manufacturer.address, "GMP license suspended");
+
+    await expect(
+      batchManager.connect(manufacturer).createBatch(validInput),
+    ).to.be.revertedWithCustomError(batchManager, "Unauthorized");
+
+    const afterRevoke = await batchManager.verifyBatch(1n);
+    expect(afterRevoke.exists).to.equal(true);
+    expect(afterRevoke.authentic).to.equal(false);
+
+    // Re-approving manufacturer restores live authenticity check
+    await roleRegistry
+      .connect(admin)
+      .registerParticipant(
+        manufacturer.address,
+        "NovaBio Pharma Labs",
+        "MFG-2026-001",
+        ParticipantRole.Manufacturer,
+        "Boston, MA, USA",
+      );
+    const afterReapprove = await batchManager.verifyBatch(1n);
+    expect(afterReapprove.exists).to.equal(true);
+    expect(afterReapprove.authentic).to.equal(true);
+  });
 });
