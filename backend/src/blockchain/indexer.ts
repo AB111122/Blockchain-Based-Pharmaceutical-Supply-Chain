@@ -64,6 +64,7 @@ export class ChainEventIndexer {
       if (!latestBlock) return;
 
       const batchAddr = deployments.contracts.BatchManager.address.toLowerCase();
+      const initialCursor = Math.max(-1, (deployments.deployBlock || 0) - 1);
       let state = await prisma.indexerState.findUnique({ where: { id: "main" } });
 
       let needsReset = false;
@@ -72,7 +73,7 @@ export class ChainEventIndexer {
           data: {
             id: "main",
             chainId: deployments.chainId,
-            lastProcessedBlock: -1,
+            lastProcessedBlock: initialCursor,
             deploymentAddress: batchAddr,
           },
         });
@@ -98,7 +99,7 @@ export class ChainEventIndexer {
 
       if (needsReset) {
         console.log("🔄 Detected fresh chain deployment or reorg — resetting mirror tables...");
-        await this.resetMirrorTables(deployments.chainId, batchAddr);
+        await this.resetMirrorTables(deployments.chainId, batchAddr, initialCursor);
         state = await prisma.indexerState.findUniqueOrThrow({ where: { id: "main" } });
       }
 
@@ -143,7 +144,11 @@ export class ChainEventIndexer {
     }
   }
 
-  private async resetMirrorTables(chainId: number, deploymentAddress: string) {
+  private async resetMirrorTables(
+    chainId: number,
+    deploymentAddress: string,
+    initialCursor = -1,
+  ) {
     await prisma.$transaction([
       prisma.recallAck.deleteMany(),
       prisma.tempLog.deleteMany(),
@@ -159,13 +164,13 @@ export class ChainEventIndexer {
         create: {
           id: "main",
           chainId,
-          lastProcessedBlock: -1,
+          lastProcessedBlock: initialCursor,
           lastBlockHash: null,
           deploymentAddress,
         },
         update: {
           chainId,
-          lastProcessedBlock: -1,
+          lastProcessedBlock: initialCursor,
           lastBlockHash: null,
           deploymentAddress,
         },

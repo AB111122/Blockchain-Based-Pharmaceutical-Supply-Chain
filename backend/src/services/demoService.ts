@@ -1,3 +1,4 @@
+import { ethers } from "ethers";
 import {
   BatchManager__factory,
   ColdChainMonitor__factory,
@@ -21,25 +22,48 @@ export interface DemoStepResult {
 async function getDemoSigners() {
   const deployments = loadDeployments();
   if (!deployments) throw new Error("Contracts not deployed yet.");
-  if (deployments.chainId !== 31337) {
-    throw new Error("Server-side demo runner is only enabled on local Hardhat chain (31337).");
-  }
   const provider = getProvider();
   const acc = deployments.demoAccounts;
   if (!acc.admin || !acc.manufacturer || !acc.distributor || !acc.wholesaler || !acc.pharmacy) {
     throw new Error("Demo accounts missing from deployment manifest.");
   }
 
-  // Uses Hardhat node unlocked local RPC signers — zero hardcoded private keys
+  if (deployments.chainId === 31337) {
+    // Uses Hardhat node unlocked local RPC signers — zero hardcoded private keys
+    return {
+      deployments,
+      provider,
+      admin: await provider.getSigner(acc.admin.address),
+      manufacturer: await provider.getSigner(acc.manufacturer.address),
+      distributor: await provider.getSigner(acc.distributor.address),
+      wholesaler: await provider.getSigner(acc.wholesaler.address),
+      pharmacy: await provider.getSigner(acc.pharmacy.address),
+      sensor: await provider.getSigner((acc.sensor || acc.distributor).address),
+    };
+  }
+
+  // On live testnets (e.g., Sepolia), sign real on-chain demo transactions using server-side env secrets
+  const adminKey = (process.env.DEPLOYER_PRIVATE_KEY || "").trim();
+  const demoMnemonic = (process.env.DEMO_MNEMONIC || "").trim();
+  if (!adminKey || !demoMnemonic) {
+    throw new Error(
+      "Server-side demo runner requires DEPLOYER_PRIVATE_KEY and DEMO_MNEMONIC environment variables on live testnets.",
+    );
+  }
+  const derive = (idx: number) =>
+    ethers.HDNodeWallet.fromPhrase(demoMnemonic, undefined, `m/44'/60'/0'/0/${idx}`).connect(
+      provider,
+    );
+
   return {
     deployments,
     provider,
-    admin: await provider.getSigner(acc.admin.address),
-    manufacturer: await provider.getSigner(acc.manufacturer.address),
-    distributor: await provider.getSigner(acc.distributor.address),
-    wholesaler: await provider.getSigner(acc.wholesaler.address),
-    pharmacy: await provider.getSigner(acc.pharmacy.address),
-    sensor: await provider.getSigner((acc.sensor || acc.distributor).address),
+    admin: new ethers.Wallet(adminKey, provider),
+    manufacturer: derive(1),
+    distributor: derive(2),
+    wholesaler: derive(3),
+    pharmacy: derive(4),
+    sensor: derive(6),
   };
 }
 

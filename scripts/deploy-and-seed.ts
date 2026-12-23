@@ -20,12 +20,37 @@ const ParticipantRole = {
 
 async function main() {
   const signers = await ethers.getSigners();
-  const [admin, manufacturer, distributor, wholesaler, pharmacy, consumer, sensor, pendingApplicant] =
+  let [admin, manufacturer, distributor, wholesaler, pharmacy, consumer, sensor, pendingApplicant] =
     signers;
 
   const chainId = Number((await ethers.provider.getNetwork()).chainId);
   console.log(`\n🚀 Deploying PharmaChain to ${network.name} (chainId: ${chainId})`);
   console.log(`   Admin / Regulator: ${admin.address}`);
+
+  // On live testnets (e.g. Sepolia), derive the 7 demo role wallets from DEMO_MNEMONIC if configured
+  const demoMnemonic = (process.env.DEMO_MNEMONIC || "").trim();
+  if (chainId !== 31337 && demoMnemonic && !manufacturer) {
+    const derive = (idx: number) =>
+      ethers.HDNodeWallet.fromPhrase(demoMnemonic, undefined, `m/44'/60'/0'/0/${idx}`).connect(
+        ethers.provider,
+      );
+    manufacturer = derive(1) as unknown as typeof admin;
+    distributor = derive(2) as unknown as typeof admin;
+    wholesaler = derive(3) as unknown as typeof admin;
+    pharmacy = derive(4) as unknown as typeof admin;
+    consumer = derive(5) as unknown as typeof admin;
+    sensor = derive(6) as unknown as typeof admin;
+    pendingApplicant = derive(7) as unknown as typeof admin;
+
+    const targetGas = ethers.parseEther("0.008");
+    for (const acc of [manufacturer, distributor, wholesaler, pharmacy, sensor, pendingApplicant]) {
+      const bal = await ethers.provider.getBalance(acc.address);
+      if (bal < targetGas) {
+        const tx = await admin.sendTransaction({ to: acc.address, value: targetGas - bal });
+        await tx.wait();
+      }
+    }
+  }
 
   // Ensure the 6 primary demo accounts + sensor have sufficient ETH on local/dev networks
   if (chainId === 31337) {
@@ -39,6 +64,8 @@ async function main() {
       }
     }
   }
+
+  const deployBlock = await ethers.provider.getBlockNumber();
 
   // 1. Deploy RoleRegistry
   const RoleRegistryFactory = await ethers.getContractFactory("RoleRegistry");
@@ -80,7 +107,6 @@ async function main() {
   // 5. Wire ColdChainMonitor into BatchManager
   await (await batchManager.connect(admin).setColdChainMonitor(coldChainMonitorAddr)).wait();
 
-  const deployBlock = await ethers.provider.getBlockNumber();
   console.log(`✅ RoleRegistry:      ${roleRegistryAddr}`);
   console.log(`✅ DrugRegistry:      ${drugRegistryAddr}`);
   console.log(`✅ BatchManager:      ${batchManagerAddr}`);
