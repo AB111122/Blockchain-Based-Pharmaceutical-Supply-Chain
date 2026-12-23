@@ -64,7 +64,6 @@ export function loadDeployments(): DeploymentManifest | null {
   }
   try {
     // Fallback for bundled serverless runtimes (e.g., Vercel) so file tracers include shared/deployments.json
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
     return require("../../shared/deployments.json") as DeploymentManifest;
   } catch {
     return null;
