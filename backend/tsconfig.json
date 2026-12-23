@@ -9,8 +9,13 @@
     "esModuleInterop": true,
     "resolveJsonModule": true,
     "skipLibCheck": true,
-    "forceConsistentCasingInFileNames": true
+    "forceConsistentCasingInFileNames": true,
+    "baseUrl": ".",
+    "paths": {
+      "ethers": ["./node_modules/ethers"],
+      "ethers/*": ["./node_modules/ethers/*"]
+    }
   },
-  "include": ["src/**/*", "../shared/merkle.ts", "../shared/typechain-types/**/*"],
+  "include": ["src/**/*", "../shared/merkle.ts", "../shared/typechain-types/**/*", "../shared/deployments.json"],
   "exclude": ["node_modules", "dist"]
 }

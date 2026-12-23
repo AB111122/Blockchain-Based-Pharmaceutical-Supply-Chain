@@ -1,6 +1,7 @@
 import path from "path";
 import fs from "fs";
 import dotenv from "dotenv";
+import bundledDeployments from "../../shared/deployments.json";
 
 // Resolve repository root cleanly whether running via tsx (backend/src) or compiled JS (backend/dist/backend/src)
 function resolveRepoRoot(startDir: string): string {
@@ -62,10 +63,6 @@ export function loadDeployments(): DeploymentManifest | null {
       return null;
     }
   }
-  try {
-    // Fallback for bundled serverless runtimes (e.g., Vercel) so file tracers include shared/deployments.json
-    return require("../../shared/deployments.json") as DeploymentManifest;
-  } catch {
-    return null;
-  }
+  // Fallback for bundled serverless runtimes (e.g., Vercel) where shared/deployments.json is bundled with dist
+  return (bundledDeployments as unknown as DeploymentManifest) || null;
 }
