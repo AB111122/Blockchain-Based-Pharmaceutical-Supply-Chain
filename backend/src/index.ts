@@ -1,3 +1,4 @@
+import "./modulePaths";
 import http from "http";
 import { config } from "./config";
 import { prisma } from "./db";
