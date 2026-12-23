@@ -41,7 +41,7 @@ export interface DeploymentManifest {
 
 export const config = {
   rootDir,
-  port: Number(process.env.BACKEND_PORT || 4000),
+  port: Number(process.env.PORT || process.env.BACKEND_PORT || 4000),
   corsOrigin: process.env.CORS_ORIGIN || "http://localhost:5173",
   rpcUrl: process.env.RPC_URL || "http://127.0.0.1:8545",
   chainId: Number(process.env.CHAIN_ID || 31337),
@@ -49,15 +49,23 @@ export const config = {
   pinataGateway: process.env.PINATA_GATEWAY || "https://gateway.pinata.cloud/ipfs",
   explorerUrl: process.env.BLOCK_EXPLORER_URL || "",
   deploymentsPath: path.join(rootDir, "shared", "deployments.json"),
-  localIpfsDir: path.join(rootDir, "backend", "local-ipfs"),
+  localIpfsDir: process.env.VERCEL
+    ? path.join("/tmp", "pharmachain-local-ipfs")
+    : path.join(rootDir, "backend", "local-ipfs"),
 };
 
 export function loadDeployments(): DeploymentManifest | null {
-  if (!fs.existsSync(config.deploymentsPath)) {
-    return null;
+  if (fs.existsSync(config.deploymentsPath)) {
+    try {
+      return JSON.parse(fs.readFileSync(config.deploymentsPath, "utf8")) as DeploymentManifest;
+    } catch {
+      return null;
+    }
   }
   try {
-    return JSON.parse(fs.readFileSync(config.deploymentsPath, "utf8")) as DeploymentManifest;
+    // Fallback for bundled serverless runtimes (e.g., Vercel) so file tracers include shared/deployments.json
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    return require("../../shared/deployments.json") as DeploymentManifest;
   } catch {
     return null;
   }

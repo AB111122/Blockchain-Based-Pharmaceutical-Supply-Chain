@@ -5,9 +5,12 @@ import { useWalletStore } from "@/store/useWalletStore";
 import { getContractAddresses, getReadProvider } from "@/lib/blockchain";
 import { api } from "@/lib/api";
 
-function resolveWsUrl(): string {
+function resolveWsUrl(): string | null {
   const configured = (import.meta.env.VITE_WS_URL || "").trim();
   if (configured) return configured;
+  // Only auto-connect to same-origin /ws in local dev (Vite proxy); serverless deployments
+  // such as Vercel Services rely on ethers provider.on + polling unless VITE_WS_URL is set.
+  if (!import.meta.env.DEV) return null;
   const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
   return `${proto}//${window.location.host}/ws`;
 }
@@ -36,10 +39,12 @@ export function useRealtimeSync() {
     let reconnectTimer: number | null = null;
     let disposed = false;
 
+    const wsUrl = resolveWsUrl();
+
     const connect = () => {
-      if (disposed) return;
+      if (disposed || !wsUrl) return;
       try {
-        ws = new WebSocket(resolveWsUrl());
+        ws = new WebSocket(wsUrl);
         ws.onopen = () => setWsConnected(true);
         ws.onclose = () => {
           setWsConnected(false);

@@ -2,6 +2,7 @@ import express from "express";
 import cors from "cors";
 import helmet from "helmet";
 import { prisma } from "./db";
+import { chainIndexer } from "./blockchain/indexer";
 import { statsRouter } from "./routes/stats";
 import { participantsRouter } from "./routes/participants";
 import { drugsRouter } from "./routes/drugs";
@@ -28,6 +29,24 @@ export function createApp() {
     }),
   );
   app.use(express.json({ limit: "10mb" }));
+
+  // In Vercel serverless mode there is no persistent background polling interval;
+  // perform a throttled on-demand indexer catch-up on incoming API reads.
+  if (process.env.VERCEL) {
+    let lastSyncAt = 0;
+    app.use("/api", async (req, _res, next) => {
+      const now = Date.now();
+      if (req.method === "GET" && req.path !== "/health" && now - lastSyncAt > 5000) {
+        lastSyncAt = now;
+        try {
+          await chainIndexer.syncOnce();
+        } catch {
+          // Non-fatal: continue serving mirrored PostgreSQL state
+        }
+      }
+      next();
+    });
+  }
 
   app.get("/api/health", async (_req, res) => {
     try {

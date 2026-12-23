@@ -6,25 +6,30 @@ import { chainIndexer } from "./blockchain/indexer";
 import { createApp } from "./app";
 
 const app = createApp();
-const server = http.createServer(app);
-wsHub.attach(server);
 
-async function bootstrap() {
-  server.listen(config.port, () => {
-    console.log(`🏥 PharmaChain Backend API listening on http://localhost:${config.port}`);
-    console.log(`📡 WebSocket endpoint active on ws://localhost:${config.port}/ws`);
+if (!process.env.VERCEL) {
+  const server = http.createServer(app);
+  wsHub.attach(server);
+
+  async function bootstrap() {
+    server.listen(config.port, () => {
+      console.log(`🏥 PharmaChain Backend API listening on http://localhost:${config.port}`);
+      console.log(`📡 WebSocket endpoint active on ws://localhost:${config.port}/ws`);
+    });
+
+    await chainIndexer.start();
+  }
+
+  bootstrap().catch((err) => {
+    console.error("Fatal backend startup error:", err);
+    process.exit(1);
   });
 
-  await chainIndexer.start();
+  process.on("SIGINT", async () => {
+    chainIndexer.stop();
+    await prisma.$disconnect();
+    process.exit(0);
+  });
 }
 
-bootstrap().catch((err) => {
-  console.error("Fatal backend startup error:", err);
-  process.exit(1);
-});
-
-process.on("SIGINT", async () => {
-  chainIndexer.stop();
-  await prisma.$disconnect();
-  process.exit(0);
-});
+export default app;
