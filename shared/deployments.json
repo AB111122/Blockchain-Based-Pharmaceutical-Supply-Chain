@@ -1,8 +1,8 @@
 {
   "network": "localhost",
   "chainId": 31337,
-  "deployedAt": "2026-12-09T17:05:07.926Z",
-  "deployBlock": 5,
+  "deployedAt": "2026-12-24T13:45:16.987Z",
+  "deployBlock": 0,
   "contracts": {
     "RoleRegistry": {
       "address": "0x5FbDB2315678afecb367f032d93F642f64180aa3",
