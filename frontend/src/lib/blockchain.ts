@@ -5,6 +5,7 @@ import {
   BatchManager__factory,
   ColdChainMonitor__factory,
 } from "@shared/typechain-types";
+import generatedDeployments from "@/generated/deployments.json";
 import { api } from "./api";
 
 export const EXPECTED_CHAIN_ID = Number(import.meta.env.VITE_CHAIN_ID || 31337);
@@ -70,18 +71,35 @@ export function getReadProvider(): ethers.JsonRpcProvider {
 
 export async function getContractAddresses(): Promise<ContractAddresses> {
   if (cachedAddresses) return cachedAddresses;
-  const cfg = await api.getDemoConfig();
-  cachedAddresses = cfg.contracts as ContractAddresses;
-  return cachedAddresses;
+  try {
+    const cfg = await api.getDemoConfig();
+    if (cfg?.contracts?.RoleRegistry) {
+      cachedAddresses = cfg.contracts as ContractAddresses;
+      return cachedAddresses;
+    }
+  } catch {
+    // Fall back to statically generated deployment manifest if backend API is unavailable
+  }
+  const gen = (generatedDeployments as any)?.contracts;
+  if (gen?.RoleRegistry?.address) {
+    cachedAddresses = {
+      RoleRegistry: gen.RoleRegistry.address,
+      DrugRegistry: gen.DrugRegistry.address,
+      BatchManager: gen.BatchManager.address,
+      ColdChainMonitor: gen.ColdChainMonitor.address,
+    };
+    return cachedAddresses;
+  }
+  throw new Error("Smart contract addresses are unavailable.");
 }
 
 export function clearContractAddressCache() {
   cachedAddresses = null;
 }
 
-export async function getReadContracts() {
+export async function getReadContracts(customProvider?: ethers.Provider) {
   const addresses = await getContractAddresses();
-  const provider = getReadProvider();
+  const provider = customProvider || getReadProvider();
   return {
     addresses,
     provider,

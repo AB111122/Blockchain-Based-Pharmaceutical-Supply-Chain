@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  AlertTriangle,
   ArrowRight,
   Building2,
   CheckCircle2,
@@ -14,7 +15,8 @@ import {
   Warehouse,
 } from "lucide-react";
 import { api } from "@/lib/api";
-import { getWriteContracts, ROLE_ENUM } from "@/lib/blockchain";
+import { EXPECTED_CHAIN_ID, getWriteContracts, ROLE_ENUM } from "@/lib/blockchain";
+import { findMetaMaskProvider, getAvailableMetaMaskProvider } from "@/lib/metamask";
 import { getDashboardRouteForRole, useWalletStore } from "@/store/useWalletStore";
 import { useTxStore } from "@/store/useTxStore";
 import { Button, Card, Input, Label, Select } from "@/components/ui/primitives";
@@ -35,16 +37,32 @@ export function ConnectWalletPage() {
   const queryClient = useQueryClient();
   const {
     address,
+    chainId,
     profile,
     signer,
     connecting,
     error,
+    isWrongNetwork,
     connectMetaMask,
     connectWalletConnect,
     connectLocalDemoAccount,
+    switchNetwork,
     refreshProfile,
   } = useWalletStore();
   const { executeTx, addToast } = useTxStore();
+  const [metaMaskDetected, setMetaMaskDetected] = useState<boolean>(() =>
+    Boolean(getAvailableMetaMaskProvider()),
+  );
+
+  useEffect(() => {
+    let active = true;
+    void findMetaMaskProvider().then((provider) => {
+      if (active) setMetaMaskDetected(Boolean(provider));
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const {
     data: demoConfig,
@@ -66,6 +84,23 @@ export function ConnectWalletPage() {
   const handleMetaMask = async () => {
     try {
       const p = await connectMetaMask();
+      const state = useWalletStore.getState();
+      if (state.isWrongNetwork) {
+        addToast({
+          type: "warning",
+          title: "MetaMask Connected — Wrong Network",
+          description: `MetaMask is on Chain ${state.chainId}. Click "Switch Network" to switch to Chain ${EXPECTED_CHAIN_ID}.`,
+        });
+        return;
+      }
+      addToast({
+        type: "success",
+        title: "MetaMask Connected",
+        description:
+          p && p.role !== "None"
+            ? `Signed in as ${p.name} (${p.role})`
+            : "Wallet connected. Submit registration below if you need a supply-chain role.",
+      });
       if (p && p.role !== "None") {
         navigate(getDashboardRouteForRole(p.role));
       }
@@ -161,25 +196,45 @@ export function ConnectWalletPage() {
       </div>
 
       {/* Connected Status Banner */}
-      {address && profile && (
-        <Card className="border-primary/30 bg-primary/5">
+      {address && (
+        <Card
+          className={
+            isWrongNetwork
+              ? "border-danger/40 bg-danger/10"
+              : "border-primary/30 bg-primary/5"
+          }
+        >
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="space-y-1">
               <div className="flex flex-wrap items-center gap-2">
-                <CheckCircle2 className="h-5 w-5 text-success" />
+                {isWrongNetwork ? (
+                  <AlertTriangle className="h-5 w-5 text-danger" />
+                ) : (
+                  <CheckCircle2 className="h-5 w-5 text-success" />
+                )}
                 <span className="font-bold text-foreground">
-                  {profile.name || "Connected Wallet"}
+                  {profile?.name || "Connected Wallet"}
                 </span>
-                <StatusBadge status={profile.status === "None" ? "Unregistered" : profile.status} />
-                {profile.role !== "None" && (
-                  <span className="rounded-full bg-primary/15 px-2.5 py-0.5 text-xs font-semibold text-primary">
-                    {profile.role}
+                {isWrongNetwork ? (
+                  <span className="rounded-full bg-danger/15 px-2.5 py-0.5 text-xs font-semibold text-danger">
+                    Wrong Network (Chain {chainId})
                   </span>
+                ) : (
+                  <>
+                    <StatusBadge
+                      status={!profile || profile.status === "None" ? "Unregistered" : profile.status}
+                    />
+                    {profile && profile.role !== "None" && (
+                      <span className="rounded-full bg-primary/15 px-2.5 py-0.5 text-xs font-semibold text-primary">
+                        {profile.role}
+                      </span>
+                    )}
+                  </>
                 )}
               </div>
               <div className="flex flex-wrap items-center gap-2 pt-1">
                 <BlockchainProofChip hash={address} type="address" label="Wallet" />
-                {profile.licenseNo && (
+                {profile?.licenseNo && (
                   <span className="text-xs text-muted-foreground">
                     License: <strong>{profile.licenseNo}</strong> • {profile.location}
                   </span>
@@ -187,11 +242,18 @@ export function ConnectWalletPage() {
               </div>
             </div>
 
-            {profile.role !== "None" && (
-              <Button onClick={() => navigate(getDashboardRouteForRole(profile.role))}>
-                Go to {profile.role} Dashboard
-                <ArrowRight className="h-4 w-4" />
+            {isWrongNetwork ? (
+              <Button variant="danger" onClick={() => void switchNetwork()}>
+                Switch to Chain {EXPECTED_CHAIN_ID}
               </Button>
+            ) : (
+              profile &&
+              profile.role !== "None" && (
+                <Button onClick={() => navigate(getDashboardRouteForRole(profile.role))}>
+                  Go to {profile.role} Dashboard
+                  <ArrowRight className="h-4 w-4" />
+                </Button>
+              )
             )}
           </div>
         </Card>
@@ -201,17 +263,28 @@ export function ConnectWalletPage() {
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <Card className="flex flex-col justify-between space-y-4">
           <div className="space-y-2">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary/12 text-primary">
-              <Wallet className="h-6 w-6" />
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary/12 text-primary">
+                <Wallet className="h-6 w-6" />
+              </div>
+              <span
+                className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                  metaMaskDetected
+                    ? "bg-success/15 text-success"
+                    : "bg-warning/15 text-amber-700 dark:text-amber-300"
+                }`}
+              >
+                {metaMaskDetected ? "Extension Detected" : "Extension Not Detected"}
+              </span>
             </div>
-            <h2 className="text-lg font-bold text-foreground">MetaMask (EIP-1193)</h2>
+            <h2 className="text-lg font-bold text-foreground">MetaMask (EIP-1193 / EIP-6963)</h2>
             <p className="text-sm text-muted-foreground">
               Connect your browser wallet to Localhost 8545 (Chain 31337) or Sepolia testnet to sign
               real supply-chain transactions.
             </p>
           </div>
           <Button onClick={handleMetaMask} disabled={connecting} className="w-full">
-            Connect MetaMask
+            {connecting ? "Connecting MetaMask…" : "Connect MetaMask"}
           </Button>
         </Card>
 
