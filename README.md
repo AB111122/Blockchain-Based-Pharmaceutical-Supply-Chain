@@ -13,6 +13,9 @@
   <a href="https://blockchain-based-pharmaceutical-sup.vercel.app">
     <img src="https://img.shields.io/badge/Vercel-Live%20Deployment-000000?style=for-the-badge&logo=vercel" alt="Live Deployment" />
   </a>
+  <a href="https://drive.google.com/file/d/1g2fqPhZS42rIUmSgjXMhCte_nPe5zpEp/view?usp=sharing">
+    <img src="https://img.shields.io/badge/Demo%20Video-Watch%20on%20Google%20Drive-0d7490?style=for-the-badge&logo=googledrive&logoColor=white" alt="Demo Video" />
+  </a>
 </p>
 
 <p>
@@ -861,6 +864,9 @@ All **31 screenshots** below were automatically captured during Playwright end-t
 ---
 
 ## 14. Demo Orchestration and Setup
+
+### Demo Video
+- **Full End-to-End Walkthrough & Live Demo Video**: [Watch Demo Video on Google Drive](https://drive.google.com/file/d/1Rxil2ZwU1nOdgrTkd2cD4uWtRmx_kl9D/view?usp=sharing)
 
 ### One-Command Startup (`npm run dev:all`)
 [`scripts/dev-all.ts`](scripts/dev-all.ts) boots the entire local stack in order:
