@@ -866,7 +866,7 @@ All **31 screenshots** below were automatically captured during Playwright end-t
 ## 14. Demo Orchestration and Setup
 
 ### Demo Video
-- **Full End-to-End Walkthrough & Live Demo Video**: [Watch Demo Video on Google Drive](https://drive.google.com/file/d/1Rxil2ZwU1nOdgrTkd2cD4uWtRmx_kl9D/view?usp=sharing)
+- **Full End-to-End Walkthrough & Live Demo Video**: [Watch Demo Video on Google Drive](https://drive.google.com/file/d/1g2fqPhZS42rIUmSgjXMhCte_nPe5zpEp/view?usp=sharing)
 
 ### One-Command Startup (`npm run dev:all`)
 [`scripts/dev-all.ts`](scripts/dev-all.ts) boots the entire local stack in order:
